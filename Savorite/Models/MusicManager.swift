@@ -606,7 +606,7 @@ class MusicManager {
         await enrichWithPlayCounts()
     }
     
-    func exportJSON(albums: [AlbumEntry]) -> Data? {
+    func exportJSON(albums: [AlbumEntry], includePlayCount: Bool) -> Data? {
         let includedAlbums = albums.filter { !isExcluded($0) }
         guard !includedAlbums.isEmpty else { return nil }
         
@@ -629,7 +629,9 @@ class MusicManager {
             ? "https://music.apple.com/us/album/\(album.itunesId)"
             : ""
             
-            let playCount = playCountsByLibraryId[album.libraryId]
+            let playCount = includePlayCount
+            ? playCountsByLibraryId[album.libraryId]
+            : nil
             
             return ExportAlbum(
                 id: album.itunesId > 0 ? album.itunesId : nil,

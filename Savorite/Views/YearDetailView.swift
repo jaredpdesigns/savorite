@@ -15,6 +15,8 @@ struct YearDetailView: View {
     
     @State private var toastMessage: String?
     @State private var selectedView: AlbumView = .all
+    @State private var isExportPopoverPresented = false
+    @AppStorage("includePlayCountInJSON") private var includePlayCount = false
     
     enum AlbumView: String, CaseIterable {
         case all = "All Albums"
@@ -139,38 +141,41 @@ struct YearDetailView: View {
         .navigationTitle(title)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button {
-                        copyAsJSON()
-                    } label: {
-                        Label("Copy as JSON", systemImage: "document.on.document.fill").font(.body)
-                    }
-                    
-                    Button {
-                        copyAsPlainText()
-                    } label: {
-                        Label("Copy as Plain Text", systemImage: "text.page.fill").font(.body)
-                    }
-                    
-                    Button {
-                        copyAsMarkdown()
-                    } label: {
-                        Label("Copy as Markdown List", systemImage: "list.star").font(.body)
-                    }
-                    
-                    Divider()
-                    
-                    Button {
-                        downloadJSON()
-                    } label: {
-                        Label("Download JSON", systemImage: "text.document.fill").font(.body)
-                    }
+                Button {
+                    isExportPopoverPresented.toggle()
                 } label: {
                     Label("Export", systemImage: "square.and.arrow.up")
                 }
                 .accessibilityLabel("Export options")
                 .accessibilityHint("Offers options to copy or download album details in JSON, plain text, or Markdown")
-                .disabled(includedCount == 0)
+                .popover(isPresented: $isExportPopoverPresented, arrowEdge: .top) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        exportActionButton("Copy as Plain Text", systemImage: "text.page.fill") {
+                            copyAsPlainText()
+                        }
+                        exportActionButton("Copy as Markdown List", systemImage: "list.star") {
+                            copyAsMarkdown()
+                        }
+                        
+                        Divider()
+                            .padding(.vertical, 4)
+                        
+                        exportActionButton("Copy as JSON", systemImage: "document.on.document.fill") {
+                            copyAsJSON()
+                        }
+                        exportActionButton("Download JSON", systemImage: "text.document.fill") {
+                            downloadJSON()
+                        }
+                        
+                        Divider()
+                            .padding(.vertical, 4)
+                        
+                        Toggle("Include play count", isOn: $includePlayCount)
+                            .toggleStyle(.switch)
+                    }
+                    .padding(8)
+                    .frame(minWidth: 280)
+                }
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -195,6 +200,26 @@ struct YearDetailView: View {
         }
     }
     
+    private func exportActionButton(
+        _ title: LocalizedStringKey,
+        systemImage: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            isExportPopoverPresented = false
+            action()
+        } label: {
+            Label(title, systemImage: systemImage)
+                .font(.body)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .disabled(includedCount == 0)
+    }
+    
     private func showToast(_ message: String) {
         toastMessage = message
         Task {
@@ -204,7 +229,10 @@ struct YearDetailView: View {
     }
     
     private func copyAsJSON() {
-        guard let data = musicManager.exportJSON(albums: displayedAlbums),
+        guard let data = musicManager.exportJSON(
+            albums: displayedAlbums,
+            includePlayCount: includePlayCount
+        ),
               let jsonString = String(data: data, encoding: .utf8) else { return }
         
         let pasteboard = NSPasteboard.general
@@ -253,7 +281,10 @@ struct YearDetailView: View {
     }
     
     private func downloadJSON() {
-        guard let data = musicManager.exportJSON(albums: displayedAlbums) else { return }
+        guard let data = musicManager.exportJSON(
+            albums: displayedAlbums,
+            includePlayCount: includePlayCount
+        ) else { return }
         
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
